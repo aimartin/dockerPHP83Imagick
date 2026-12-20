@@ -1,6 +1,13 @@
 FROM php:8.3-apache
 
-RUN apt-get update && apt-get install -y imagemagick libpng-dev zlib1g-dev && docker-php-ext-install gd mysqli pdo_mysql
+# GD necesita configurarse explicitamente con cada formato: sin --with-jpeg/--with-webp
+# solo soporta PNG y WordPress no puede generar miniaturas de fotos JPEG/WebP.
+RUN apt-get update \
+    && apt-get install -y imagemagick libpng-dev zlib1g-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev libavif-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype --with-avif \
+    && docker-php-ext-install -j"$(nproc)" gd mysqli pdo_mysql \
+    && php -r 'foreach (["JPEG Support","PNG Support","WebP Support","FreeType Support","AVIF Support"] as $k) { if (empty(gd_info()[$k])) { fwrite(STDERR, "GD sin $k\n"); exit(1); } }' \
+    && rm -rf /var/lib/apt/lists/*
 
 ENTRYPOINT ["docker-php-entrypoint"]
 
