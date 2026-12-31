@@ -5,6 +5,11 @@ on:
     branches: [master]
     tags: ['v*']
   workflow_dispatch:
+  # Reconstruccion semanal (lunes) para recoger los parches de Debian y de la imagen base.
+  # Solo publica en Docker Hub: el despliegue en el servidor es manual.
+  # GitHub desactiva las tareas programadas de repos publicos tras 60 dias sin actividad.
+  schedule:
+    - cron: '17 4 * * 1'
 
 jobs:
   build-push:
@@ -30,6 +35,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=8.3,enable={{is_default_branch}}
+            type=raw,value={{date 'YYYYMMDD'}},enable={{is_default_branch}}
             type=ref,event=tag
             type=sha,format=short
 
@@ -41,5 +47,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Sin cache a proposito: con ella, la capa de apt se reutiliza y la imagen
+          # sale con los paquetes viejos aunque Debian haya publicado parches.
+          pull: true
+          no-cache: true
